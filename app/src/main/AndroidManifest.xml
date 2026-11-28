@@ -17,7 +17,6 @@
     <application
         android:allowBackup="true"
         android:hardwareAccelerated="true"
-        android:largeHeap="false"
         android:label="KabloTV Canlı"
         android:supportsRtl="true"
         android:theme="@style/Theme.KabloTV"
@@ -28,9 +27,7 @@
             android:exported="true"
             android:keepScreenOn="true"
             android:launchMode="singleTask"
-            android:screenOrientation="landscape"
-            android:showWhenLocked="true"
-            android:turnScreenOn="true">
+            android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -41,7 +38,6 @@
         <!-- TV Normal Açıldığında (Cold Boot) Uygulamayı Başlatır -->
         <receiver
             android:name=".BootReceiver"
-            android:directBootAware="true"
             android:enabled="true"
             android:exported="true">
             <intent-filter android:priority="999">
@@ -62,3 +58,4 @@
     </application>
 
 </manifest>
+
