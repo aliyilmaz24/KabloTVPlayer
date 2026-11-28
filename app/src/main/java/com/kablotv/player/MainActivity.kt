@@ -2,8 +2,8 @@ package com.kablotv.player
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,7 +18,6 @@ import android.widget.TextView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -95,7 +94,7 @@ class MainActivity : Activity() {
             currentChannelNumber = 22
         }
 
-        // Daha önce arka planda doğrulanmış güncel yedek linkler varsa başa ekle
+        // Daha önce arka planda doğrulanmış güncel yedek linkler varsa ekle
         allChannels.forEach { ch ->
             val extraUrl = prefs.getString("extra_url_${ch.number}", null)
             if (!extraUrl.isNullOrBlank() && !ch.urls.contains(extraUrl)) {
@@ -107,11 +106,6 @@ class MainActivity : Activity() {
         syncStreamUrlsInBackground()
     }
 
-    override fun onNewIntent(intent: Intent?) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-    }
-
     override fun onStart() {
         super.onStart()
         val channel = allChannels.find { it.number == currentChannelNumber } ?: allChannels.first()
@@ -121,6 +115,10 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         releasePlayer()
+    }
+
+    private fun formatChannelNumber(num: Int): String {
+        return num.toString().padStart(3, '0')
     }
 
     private fun createOsdOverlay() {
@@ -135,7 +133,7 @@ class MainActivity : Activity() {
         osdTitleText = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 24f
-            setTypeface(null, android.graphics.Typeface.BOLD)
+            typeface = Typeface.DEFAULT_BOLD
         }
 
         osdSubText = TextView(this).apply {
@@ -175,10 +173,11 @@ class MainActivity : Activity() {
 
         // 1000 Mbps internet hızı için 1080p Full HD kalite önceliği (MT5890 donanım sınırı)
         val trackSelector = DefaultTrackSelector(this).apply {
-            parameters = TrackSelectionParameters.Builder(this@MainActivity)
-                .setMaxVideoSize(1920, 1080)
-                .setForceHighestSupportedBitrate(true)
-                .build()
+            setParameters(
+                buildUponParameters()
+                    .setMaxVideoSize(1920, 1080)
+                    .setForceHighestSupportedBitrate(true)
+            )
         }
 
         val headers = mapOf(
@@ -205,20 +204,19 @@ class MainActivity : Activity() {
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_READY) {
                             showOsd(
-                                "${String.format("%03d", channel.number)} • ${channel.name}",
+                                "${formatChannelNumber(channel.number)} • ${channel.name}",
                                 "Canlı Yayın (1080p) • ${channel.category.title}"
                             )
                         }
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        // Ana link açılmazsa otomatik olarak 2. veya 3. yedek linke geç
                         val nextAttempt = currentUrlAttemptIndex + 1
                         if (nextAttempt < channel.urls.size) {
                             playChannel(channel, nextAttempt)
                         } else {
                             showOsd(
-                                "${String.format("%03d", channel.number)} • ${channel.name}",
+                                "${formatChannelNumber(channel.number)} • ${channel.name}",
                                 "Yayın geçici olarak kapalı, başka kanala geçebilirsiniz"
                             )
                         }
@@ -245,7 +243,7 @@ class MainActivity : Activity() {
             .apply()
 
         val statusSuffix = if (safeIndex == 0) "Bağlanıyor..." else "Yedek sunucuya geçiliyor (${safeIndex + 1})..."
-        showOsd("${String.format("%03d", channel.number)} • ${channel.name}", statusSuffix)
+        showOsd("${formatChannelNumber(channel.number)} • ${channel.name}", statusSuffix)
 
         val exo = buildPlayerForChannel(channel)
         exo.setMediaItem(MediaItem.fromUri(channel.urls[safeIndex]))
@@ -318,7 +316,6 @@ class MainActivity : Activity() {
                                 ch.matchKeys.any { key -> cleanTitle == key }
                             }
                             if (matched != null && !matched.urls.contains(trimmed)) {
-                                // Ana çalışan linki ezmeden en sona yedek olarak ekle
                                 matched.urls.add(trimmed)
                                 editor.putString("extra_url_${matched.number}", trimmed)
                             }
@@ -348,7 +345,7 @@ class MainActivity : Activity() {
             return true
         }
 
-        if (isPanelOpen) {
+        if (isDrawerOpenOrPanel(isPanelOpen)) {
             return when (keyCode) {
                 KeyEvent.KEYCODE_BACK -> {
                     togglePanel(false)
@@ -387,12 +384,14 @@ class MainActivity : Activity() {
             }
             KeyEvent.KEYCODE_INFO -> {
                 val ch = allChannels[currentIdx]
-                showOsd("${String.format("%03d", ch.number)} • ${ch.name}", "Canlı Yayın • ${ch.category.title}")
+                showOsd("${formatChannelNumber(ch.number)} • ${ch.name}", "Canlı Yayın • ${ch.category.title}")
                 true
             }
             else -> super.onKeyDown(keyCode, event)
         }
     }
+
+    private fun isDrawerOpenOrPanel(open: Boolean): Boolean = open
 
     inner class ChannelAdapter(
         private val items: List<TvChannel>,
@@ -411,7 +410,7 @@ class MainActivity : Activity() {
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val ch = items[position]
-            holder.num.text = String.format("%03d", ch.number)
+            holder.num.text = formatChannelNumber(ch.number)
             holder.name.text = ch.name
 
             holder.itemView.setOnFocusChangeListener { v, hasFocus ->
