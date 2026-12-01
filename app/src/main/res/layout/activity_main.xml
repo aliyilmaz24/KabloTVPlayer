@@ -3,42 +3,29 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000"
-    android:keepScreenOn="true">
+    android:background="#000000">
 
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:focusable="false"
+        app:resize_mode="fit"
+        app:shutter_background_color="#000000"
         app:surface_type="surface_view"
-        app:use_controller="false"
-        app:shutter_background_color="#000000" />
+        app:use_controller="false" />
 
     <TextView
         android:id="@+id/numberBox"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_margin="32dp"
-        android:background="#AA000000"
-        android:padding="16dp"
-        android:textColor="#FFFFFF"
-        android:textSize="40sp"
+        android:layout_margin="28dp"
+        android:background="#E60B1120"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="10dp"
+        android:textColor="#38BDF8"
+        android:textSize="34sp"
         android:textStyle="bold"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/osd"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="48dp"
-        android:background="#AA000000"
-        android:padding="16dp"
-        android:textColor="#FFFFFF"
-        android:textSize="22sp"
         android:visibility="gone" />
 
     <LinearLayout
@@ -46,29 +33,35 @@
         android:layout_width="380dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="#CC000000"
+        android:background="#F2090D16"
         android:orientation="vertical"
-        android:padding="16dp"
+        android:padding="18dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/categoryTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:paddingBottom="12dp"
-            android:textColor="#4FC3F7"
-            android:textSize="20sp"
+            android:paddingBottom="6dp"
+            android:text="KABLOTV • TÜMÜ"
+            android:textColor="#38BDF8"
+            android:textSize="19sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="10dp"
+            android:text="Sol/Sağ: Kategori • OK: İzle • Geri: Kapat"
+            android:textColor="#64748B"
+            android:textSize="12sp" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/channelList"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:focusable="false"
-            android:descendantFocusability="blocksDescendants" />
-
+            android:layout_height="match_parent"
+            android:descendantFocusability="afterDescendants"
+            android:focusable="true" />
     </LinearLayout>
 
 </FrameLayout>

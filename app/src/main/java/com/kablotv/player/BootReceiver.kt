@@ -13,9 +13,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 
-/**
- * TV fişten takılıp açıldığında veya yeniden başlatıldığında uygulamayı otomatik başlatır.
- */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
@@ -25,43 +22,57 @@ class BootReceiver : BroadcastReceiver() {
             action == "com.htc.intent.action.QUICKBOOT_POWERON" ||
             action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
-            // Uyku modu dinleyici servisini başlat
             TvWakeService.start(context)
-
-            // Philips TV ana ekranı yüklendikten hemen sonra uygulamayı öne al
             val pendingResult = goAsync()
             Handler(Looper.getMainLooper()).postDelayed({
                 try {
-                    launchTvApp(context)
+                    launchTvAppSafely(context)
                 } finally {
                     pendingResult.finish()
                 }
-            }, 2200L)
+            }, 3500L)
         }
     }
 
     companion object {
-        fun launchTvApp(context: Context) {
-            val launchIntent = Intent(context, MainActivity::class.java).apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP
-                )
+        fun launchTvAppSafely(context: Context) {
+            try {
+                val prefs = context.getSharedPreferences("kablotv_boot_guard", Context.MODE_PRIVATE)
+                val now = System.currentTimeMillis()
+                val lastLaunch = prefs.getLong("last_launch", 0L)
+                val burstCount = prefs.getInt("burst_count", 0)
+
+                if (now - lastLaunch < 4000L) return
+
+                val newBurst = if (now - lastLaunch < 15000L) burstCount + 1 else 1
+                prefs.edit()
+                    .putLong("last_launch", now)
+                    .putInt("burst_count", newBurst)
+                    .apply()
+
+                if (newBurst > 3) return
+
+                val launchIntent = Intent(context, MainActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    )
+                }
+                context.startActivity(launchIntent)
+            } catch (_: Exception) {
             }
-            context.startActivity(launchIntent)
         }
     }
 }
 
-/**
- * TV kumandadan uyku moduna (standby) alınıp tekrar açıldığında SCREEN_ON sinyalini yakalar
- * ve doğrudan KabloTV ekranına geçiş yapar.
- */
 class TvWakeService : Service() {
 
     private var screenReceiver: BroadcastReceiver? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val wakeLaunchRunnable = Runnable {
+        BootReceiver.launchTvAppSafely(applicationContext)
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -77,9 +88,8 @@ class TvWakeService : Service() {
                 if (intent?.action == Intent.ACTION_SCREEN_ON ||
                     intent?.action == Intent.ACTION_USER_PRESENT
                 ) {
-                    Handler(Looper.getMainLooper()).postDelayed({
-                        BootReceiver.launchTvApp(context)
-                    }, 600L)
+                    mainHandler.removeCallbacks(wakeLaunchRunnable)
+                    mainHandler.postDelayed(wakeLaunchRunnable, 3200L)
                 }
             }
         }
@@ -91,6 +101,7 @@ class TvWakeService : Service() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(wakeLaunchRunnable)
         screenReceiver?.let {
             try {
                 unregisterReceiver(it)
@@ -104,22 +115,25 @@ class TvWakeService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startAsLowPriorityForeground() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channelId = "kablotv_wake_service"
-            val manager = getSystemService(NotificationManager::class.java)
-            if (manager?.getNotificationChannel(channelId) == null) {
-                val channel = NotificationChannel(
-                    channelId,
-                    "KabloTV Hızlı Açılış",
-                    NotificationManager.IMPORTANCE_MIN
-                )
-                manager?.createNotificationChannel(channel)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channelId = "kablotv_wake_service"
+                val manager = getSystemService(NotificationManager::class.java)
+                if (manager?.getNotificationChannel(channelId) == null) {
+                    val channel = NotificationChannel(
+                        channelId,
+                        "KabloTV Hızlı Açılış",
+                        NotificationManager.IMPORTANCE_MIN
+                    )
+                    manager?.createNotificationChannel(channel)
+                }
+                val notification = Notification.Builder(this, channelId)
+                    .setContentTitle("KabloTV Hazır")
+                    .setSmallIcon(android.R.drawable.ic_media_play)
+                    .build()
+                startForeground(101, notification)
             }
-            val notification = Notification.Builder(this, channelId)
-                .setContentTitle("KabloTV Hazır")
-                .setSmallIcon(android.R.drawable.ic_media_play)
-                .build()
-            startForeground(101, notification)
+        } catch (_: Exception) {
         }
     }
 

@@ -35,7 +35,6 @@
             </intent-filter>
         </activity>
 
-        <!-- TV Normal Açıldığında (Cold Boot) Uygulamayı Başlatır -->
         <receiver
             android:name=".BootReceiver"
             android:enabled="true"
@@ -49,7 +48,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- TV Uyku Modundan (Standby) Uyandığında Uygulamayı Öne Getirir -->
         <service
             android:name=".TvWakeService"
             android:enabled="true"
@@ -58,4 +56,3 @@
     </application>
 
 </manifest>
-
